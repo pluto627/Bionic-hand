@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPT-OSS 20B 智能助手</title>
+    
+    <!-- 添加SheetJS库用于Excel导出 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- 添加MathJax支持 -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <!-- 添加MathJax支持 -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 2rem;
+            gap: 2rem;
+        }
+
+        .chat-container {
+            flex: 1;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            max-height: 70vh;
+        }
+
+        .message {
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .message.user .message-avatar {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        .message.assistant .message-avatar {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+
+        .message-content {
+            flex: 1;
+            max-width: 70%;
+        }
+
+        .message.user .message-content {
+            text-align: right;
+        }
+
+        .message-bubble {
+            padding: 1rem 1.5rem;
+            border-radius: 18px;
+            display: inline-block;
+            max-width: 100%;
+            word-wrap: break-word;
+            line-height: 1.6;
+        }
+
+        .message.user .message-bubble {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .message.assistant .message-bubble {
+            background: #f8f9fa;
+            color: #333;
+            border: 1px solid #e9ecef;
+        }
+
+        .message-time {
+            font-size: 0.75rem;
+            color: #6c757d;
+            margin-top: 0.5rem;
+        }
+
+        .message-bubble-container {
+            position: relative;
+        }
+
+        .message-actions {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: flex;
+            gap: 4px;
+            opacity: 0;
+            transition: all 0.2s ease;
+        }
+
+        .message-bubble-container:hover .message-actions {
+            opacity: 1;
+        }
+
+        .copy-button, .excel-button {
+            background: rgba(0, 0, 0, 0.1);
+            border: none;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            color: #666;
+            backdrop-filter: blur(10px);
+        }
+
+        .copy-button:hover, .excel-button:hover {
+            background: rgba(0, 0, 0, 0.2);
+            color: #333;
+        }
+
+        .excel-button {
+            background: rgba(34, 139, 34, 0.1);
+            color: #228B22;
+        }
+
+        .excel-button:hover {
+            background: rgba(34, 139, 34, 0.2);
+            color: #006400;
+        }
+
+        .copy-button .copy-icon, .excel-button .excel-icon {
+            font-size: 0.875rem;
+        }
+
+        .copy-button .copy-text, .excel-button .excel-text {
+            font-weight: 500;
+        }
+
+        /* 表格样式 */
+        .message-bubble table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .message-bubble table th {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: none;
+        }
+
+        .message-bubble table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e9ecef;
+            font-size: 0.875rem;
+            vertical-align: top;
+        }
+
+        .message-bubble table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .message-bubble table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .message-bubble table tr:hover {
+            background: #e3f2fd;
+        }
+
+        /* 表格中的数字和重要信息突出显示 */
+        .message-bubble table td:contains('买入'),
+        .message-bubble table td:contains('看涨') {
+            color: #28a745;
+            font-weight: 600;
+        }
+
+        .message-bubble table td:contains('卖出'),
+        .message-bubble table td:contains('看跌') {
+            color: #dc3545;
+            font-weight: 600;
+        }
+
+        .message-bubble table td:contains('中性'),
+        .message-bubble table td:contains('观望') {
+            color: #ffc107;
+            font-weight: 600;
+        }
+
+        .input-container {
+            padding: 1.5rem;
+            border-top: 1px solid #e9ecef;
+            background: #f8f9fa;
+        }
+
+        .input-toolbar {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .tool-button {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 8px;
+            background: white;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tool-button:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .tool-button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .file-upload {
+            display: none;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-end;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 1rem;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            resize: none;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            min-height: 60px;
+            max-height: 200px;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .send-button {
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        .send-button:hover {
+            transform: translateY(-2px);
+        }
+
+        .send-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .sidebar-left {
+            width: 320px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-header h3 {
+            margin: 0;
+            color: #333;
+            font-size: 1.1rem;
+        }
+
+        .new-chat-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: transform 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        .chat-item {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            position: relative;
+        }
+
+        .chat-item:hover {
+            background: #f8f9fa;
+            border-color: #667eea;
+        }
+
+        .chat-item.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .chat-item-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            line-height: 1.3;
+        }
+
+        .chat-item-preview {
+            font-size: 0.8rem;
+            color: #666;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .chat-item.active .chat-item-preview {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .chat-item-time {
+            font-size: 0.75rem;
+            color: #999;
+            margin-top: 0.5rem;
+        }
+
+        .chat-item.active .chat-item-time {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .chat-item-actions {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .chat-item:hover .chat-item-actions {
+            opacity: 1;
+        }
+
+        .chat-item-btn {
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            padding: 0.25rem;
+            font-size: 0.75rem;
+        }
+
+        .chat-item.active .chat-item-btn {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .sidebar-right {
+            width: 350px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-right h3 {
+            margin: 0;
+            padding: 1.5rem;
+            color: #333;
+            font-size: 1.25rem;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .search-results {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        .search-result {
+            padding: 1rem;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .search-result:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .search-result h4 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            line-height: 1.3;
+        }
+
+        .search-result p {
+            color: #666;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            margin-bottom: 0.5rem;
+        }
+
+        .search-result-link {
+            font-size: 0.75rem;
+            color: #667eea;
+            word-break: break-all;
+        }
+
+        .search-result.featured {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            margin-bottom: 1.5rem;
+        }
+
+        .search-result.featured h4 {
+            color: white;
+        }
+
+        .search-result.featured p {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .search-result.featured .search-result-link {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .search-results-scroll {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        /* 代码块样式 */
+        .code-block {
+            margin: 1rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+        }
+
+        .code-header {
+            background: #667eea;
+            color: white;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .code-block pre {
+            margin: 0;
+            padding: 1rem;
+            background: #2d3748;
+            color: #e2e8f0;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+
+        .code-block code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+
+        .inline-code {
+            background: #f1f5f9;
+            color: #dc2626;
+            padding: 0.125rem 0.25rem;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.875rem;
+        }
+
+        /* 数学公式样式 */
+        .math-formula {
+            margin: 1rem 0;
+            text-align: center;
+        }
+
+        .math-formula.inline {
+            display: inline;
+            margin: 0 0.25rem;
+        }
+
+        /* 数学公式样式 */
+        .math-formula {
+            margin: 1rem 0;
+            text-align: center;
+        }
+
+        .math-formula.inline {
+            display: inline;
+            margin: 0 0.25rem;
+        }
+
+        /* 文件预览样式 */
+        .file-preview {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+
+        .files-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .remove-all-files {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .files-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .file-item {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 1rem;
+            position: relative;
+        }
+
+        .file-item img {
+            width: 100%;
+            height: 120px;
+            border-radius: 4px;
+            object-fit: cover;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-item .file-info {
+            font-size: 0.8rem;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-item .file-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.25rem;
+            word-break: break-all;
+        }
+
+        .file-item .file-size {
+            color: #999;
+            font-size: 0.75rem;
+        }
+
+        .remove-file {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #667eea;
+            font-size: 0.875rem;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e9ecef;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .main-container {
+                flex-direction: column;
+                padding: 1rem;
+            }
+            
+            .sidebar-left, .sidebar-right {
+                width: 100%;
+                order: -1;
+            }
+            
+            .chat-container {
+                order: 1;
+            }
+            
+            .message-content {
+                max-width: 85%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                padding: 0.5rem;
+            }
+            
+            .header {
+                padding: 0.5rem 1rem;
+            }
+            
+            .header h1 {
+                font-size: 1.2rem;
+            }
+            
+            .chat-messages {
+                padding: 1rem;
+                max-height: 50vh;
+            }
+            
+            .input-container {
+                padding: 1rem;
+            }
+            
+            .message-content {
+                max-width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 GPT-OSS 20B 智能助手</h1>
+    </div>
+
+    <div class="main-container">
+        <!-- 左侧对话历史 -->
+        <div class="sidebar-left">
+            <div class="sidebar-header">
+                <h3>💬 对话历史</h3>
+                <button class="new-chat-btn" onclick="startNewChat()">+ 新对话</button>
+            </div>
+            <div class="chat-history" id="chatHistory">
+                <!-- 对话历史将在这里显示 -->
+            </div>
+        </div>
+        
+        <!-- 中间聊天区域 -->
+        <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+                <div class="message assistant">
+                    <div class="message-avatar">AI</div>
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            你好！我是GPT-OSS 20B智能助手，我可以帮助你回答问题、生成代码、进行创意写作等。你可以直接输入问题，或者使用工具栏的功能来增强我们的对话。
+                        </div>
+                        <div class="message-time" id="currentTime"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-container">
+                <div class="input-toolbar">
+                    <button class="tool-button" id="searchButton" onclick="toggleSearch()">
+                        🔍 联网搜索
+                    </button>
+                    <button class="tool-button" id="fileButton" onclick="document.getElementById('fileInput').click()">
+                        📎 上传文件
+                    </button>
+                    <input type="file" id="fileInput" class="file-upload" accept="image/*,.txt,.pdf,.doc,.docx" multiple onchange="handleFileUpload(event)">
+                </div>
+
+                <div id="filePreview" class="file-preview" style="display: none;">
+                    <div class="files-header">
+                        <span>已选择的文件 (<span id="fileCount">0</span>/5)</span>
+                        <button class="remove-all-files" onclick="removeAllFiles()">删除全部</button>
+                    </div>
+                    <div id="filesList" class="files-list">
+                        <!-- 文件列表将在这里显示 -->
+                    </div>
+                </div>
+
+                <div class="input-area">
+                    <textarea 
+                        id="messageInput" 
+                        class="message-input" 
+                        placeholder="输入你的问题... (支持Ctrl+V粘贴图片)"
+                        onkeydown="handleKeyDown(event)"
+                        onpaste="handlePaste(event)"
+                    ></textarea>
+                    <button class="send-button" id="sendButton" onclick="sendMessage()">
+                        发送
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧搜索结果 -->
+        <div class="sidebar-right">
+            <h3>🔍 搜索结果</h3>
+            <div id="searchResults" class="search-results">
+                <p style="color: #666; font-size: 0.875rem;">点击"联网搜索"按钮开始搜索相关信息</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentFiles = []; // 改为数组支持多文件
+        let searchEnabled = false;
+        let currentChatId = null;
+        let chatHistory = [];
+        let currentChatMessages = [];
+
+        // 更新时间
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('zh-CN');
+            document.getElementById('currentTime').textContent = timeString;
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // 处理按键事件
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // 处理图片粘贴
+        function handlePaste(event) {
+            const items = (event.clipboardData || event.originalEvent.clipboardData).items;
+            
+            console.log('粘贴事件触发，剪贴板项目数量:', items.length);
+            
+            for (let item of items) {
+                console.log('检查项目类型:', item.type);
+                if (item.type.indexOf('image') !== -1) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        console.log('检测到图片文件:', file.name, file.size);
+                        
+                        // 检查文件数量限制
+                        if (currentFiles.length >= 5) {
+                            alert('最多只能上传5个文件');
+                            event.preventDefault();
+                            return;
+                        }
+                        
+                        // 添加到文件列表
+                        currentFiles.push(file);
+                        console.log('文件已添加到列表，当前文件数量:', currentFiles.length);
+                        updateFilePreview();
+                        
+                        // 阻止默认粘贴行为
+                        event.preventDefault();
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 发送消息
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+
+            // 添加用户消息
+            addMessage(message, 'user');
+            input.value = '';
+
+            // 显示加载状态
+            const loadingId = addLoadingMessage();
+
+            try {
+                // 构建对话上下文
+                const conversationContext = currentChatMessages.slice(-10).map(msg => ({
+                    role: msg.sender === 'user' ? '用户' : '助手',
+                    content: msg.content
+                }));
+                
+                // 构建请求数据
+                const requestData = {
+                    message: message,
+                    searchEnabled: searchEnabled,
+                    files: [],
+                    conversationContext: conversationContext
+                };
+
+                // 调试信息
+                console.log('发送消息时的文件数量:', currentFiles.length);
+                console.log('当前文件列表:', currentFiles);
+
+                // 如果有文件，需要特殊处理
+                if (currentFiles.length > 0) {
+                    console.log('开始处理文件...');
+                    // 处理多个文件
+                    processMultipleFiles(currentFiles, requestData, loadingId);
+                } else {
+                    console.log('没有文件，直接发送请求');
+                    // 没有文件，直接发送请求
+                    sendRequestWithFiles(requestData, loadingId);
+                }
+
+            } catch (error) {
+                removeMessage(loadingId);
+                addMessage('抱歉，处理您的请求时出现了错误。请稍后重试。', 'assistant');
+                console.error('Error:', error);
+            }
+        }
+
+        // 处理多个文件
+        function processMultipleFiles(files, requestData, loadingId) {
+            let processedFiles = 0;
+            const totalFiles = files.length;
+            
+            console.log('开始处理文件，总数量:', totalFiles);
+            
+            files.forEach((file, index) => {
+                console.log('处理文件:', file.name, '类型:', file.type, '大小:', file.size);
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Data = e.target.result.split(',')[1]; // 移除data:image/...;base64,前缀
+                    requestData.files.push({
+                        name: file.name,
+                        type: file.type,
+                        size: file.size,
+                        data: base64Data
+                    });
+                    
+                    processedFiles++;
+                    console.log('文件处理完成:', processedFiles, '/', totalFiles);
+                    
+                    // 当所有文件都处理完成时，发送请求
+                    if (processedFiles === totalFiles) {
+                        console.log('所有文件处理完成，准备发送请求');
+                        sendRequestWithFiles(requestData, loadingId);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // 发送包含文件的请求
+        async function sendRequestWithFiles(requestData, loadingId) {
+            try {
+                console.log('准备发送请求，文件数量:', requestData.files.length);
+                console.log('请求数据:', {
+                    message: requestData.message,
+                    searchEnabled: requestData.searchEnabled,
+                    filesCount: requestData.files.length,
+                    conversationContextLength: requestData.conversationContext.length
+                });
+                
+                // 调用后端API
+                const response = await callOllamaAPI(requestData);
+                
+                console.log('收到AI回复:', response.substring(0, 100) + '...');
+                
+                // 移除加载消息并添加AI回复
+                removeMessage(loadingId);
+                addMessage(response, 'assistant');
+
+                // 如果启用了搜索，执行搜索
+                if (searchEnabled) {
+                    performWebSearch(requestData.message);
+                }
+
+                // 保存对话
+                saveCurrentChat(generateChatTitle(requestData.message), requestData.message.substring(0, 100));
+
+                // 清除文件
+                removeAllFiles();
+
+            } catch (error) {
+                console.error('发送请求时出错:', error);
+                removeMessage(loadingId);
+                addMessage('抱歉，处理您的请求时出现了错误。请稍后重试。', 'assistant');
+                console.error('Error:', error);
+            }
+        }
+
+        // 格式化消息内容
+        function formatMessageContent(content) {
+            // 处理数学公式
+            content = content.replace(/\\\[([\s\S]*?)\\\]/g, '<div class="math-formula">\\[$1\\]</div>');
+            content = content.replace(/\\\(([\s\S]*?)\\\)/g, '<span class="math-formula inline">\\($1\\)</span>');
+            
+            // 处理代码块
+            content = content.replace(/```(\w+)?\n([\s\S]*?)```/g, function(match, lang, code) {
+                const language = lang || 'text';
+                return `<div class="code-block">
+                    <div class="code-header">${language}</div>
+                    <pre><code class="language-${language}">${escapeHtml(code.trim())}</code></pre>
+                </div>`;
+            });
+            
+            // 处理行内代码
+            content = content.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+            
+            // 处理换行
+            content = content.replace(/\n/g, '<br>');
+            
+            // 处理粗体
+            content = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            
+            // 处理斜体
+            content = content.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            
+            return content;
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 添加消息到聊天界面
+        function addMessage(content, sender, saveToHistory = true) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('zh-CN');
+            
+            // 格式化内容
+            const formattedContent = sender === 'assistant' ? formatMessageContent(content) : escapeHtml(content);
+            
+            const actionButtons = sender === 'assistant' ? `
+                <div class="message-actions">
+                    <button class="copy-button" onclick="copyMessage(this)" title="复制">
+                        <span class="copy-text">复制</span>
+                        <span class="copy-icon">📋</span>
+                    </button>
+                    <button class="excel-button" onclick="exportToExcel(this)" title="导出Excel">
+                        <span class="excel-text">Excel</span>
+                        <span class="excel-icon">📊</span>
+                    </button>
+                </div>
+            ` : '';
+            
+            messageDiv.innerHTML = `
+                <div class="message-avatar">${sender === 'user' ? '你' : 'AI'}</div>
+                <div class="message-content">
+                    <div class="message-bubble-container">
+                        ${actionButtons}
+                        <div class="message-bubble" data-content="${escapeHtml(content)}">${formattedContent}</div>
+                    </div>
+                    <div class="message-time">${timeString}</div>
+                </div>
+            `;
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            // 保存到当前对话历史
+            if (saveToHistory) {
+                currentChatMessages.push({
+                    content: content,
+                    sender: sender,
+                    timestamp: now.getTime()
+                });
+            }
+            
+            // 重新渲染数学公式
+            if (window.MathJax) {
+                MathJax.typesetPromise([messageDiv]);
+            }
+            
+            return messageDiv.id;
+        }
+
+        // 添加加载消息
+        function addLoadingMessage() {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant';
+            messageDiv.id = 'loading-message';
+            
+            messageDiv.innerHTML = `
+                <div class="message-avatar">AI</div>
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            正在思考...
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            return 'loading-message';
+        }
+
+        // 移除消息
+        function removeMessage(messageId) {
+            const message = document.getElementById(messageId);
+            if (message) {
+                message.remove();
+            }
+        }
+
+        // 调用Ollama API
+        async function callOllamaAPI(data) {
+            try {
+                console.log('发送API请求到 /api/chat');
+                console.log('请求数据大小:', JSON.stringify(data).length, '字符');
+                
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                console.log('收到响应状态:', response.status);
+                
+                const result = await response.json();
+                console.log('响应数据:', result);
+                
+                if (result.success) {
+                    return result.response;
+                } else {
+                    throw new Error(result.error || '请求失败');
+                }
+            } catch (error) {
+                console.error('API调用错误:', error);
+                return `抱歉，处理您的请求时出现了错误: ${error.message}`;
+            }
+        }
+
+        // 切换搜索功能
+        function toggleSearch() {
+            searchEnabled = !searchEnabled;
+            const button = document.getElementById('searchButton');
+            
+            if (searchEnabled) {
+                button.classList.add('active');
+                button.innerHTML = '🔍 搜索已启用';
+            } else {
+                button.classList.remove('active');
+                button.innerHTML = '🔍 联网搜索';
+            }
+        }
+
+        // 执行网络搜索
+        async function performWebSearch(query) {
+            const resultsContainer = document.getElementById('searchResults');
+            resultsContainer.innerHTML = '<div class="loading"><div class="spinner"></div>正在搜索...</div>';
+
+            try {
+                const response = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    displaySearchResults(result.results);
+                } else {
+                    throw new Error(result.error || '搜索失败');
+                }
+
+            } catch (error) {
+                console.error('搜索错误:', error);
+                resultsContainer.innerHTML = '<p style="color: #dc3545;">搜索失败，请稍后重试</p>';
+            }
+        }
+
+        // 显示搜索结果
+        function displaySearchResults(results) {
+            const resultsContainer = document.getElementById('searchResults');
+            
+            if (results.length === 0) {
+                resultsContainer.innerHTML = '<p style="color: #666;">没有找到相关结果</p>';
+                return;
+            }
+
+            // 第一个结果固定显示，其他结果在滚动区域
+            const firstResult = results[0];
+            const otherResults = results.slice(1);
+            
+            let html = `
+                <div class="search-result featured" onclick="openSearchResult('${firstResult.link}')">
+                    <h4>${firstResult.title}</h4>
+                    <p>${firstResult.snippet}</p>
+                    <div class="search-result-link">${firstResult.link}</div>
+                </div>
+            `;
+            
+            if (otherResults.length > 0) {
+                html += '<div class="search-results-scroll">';
+                html += otherResults.map(result => `
+                    <div class="search-result" onclick="openSearchResult('${result.link}')">
+                        <h4>${result.title}</h4>
+                        <p>${result.snippet}</p>
+                        <div class="search-result-link">${result.link}</div>
+                    </div>
+                `).join('');
+                html += '</div>';
+            }
+            
+            resultsContainer.innerHTML = html;
+        }
+
+        // 打开搜索结果链接
+        function openSearchResult(url) {
+            window.open(url, '_blank');
+        }
+
+        // 处理文件上传
+        function handleFileUpload(event) {
+            const files = Array.from(event.target.files);
+            if (files.length === 0) return;
+
+            // 限制最多5个文件
+            const maxFiles = 5;
+            const filesToAdd = files.slice(0, maxFiles - currentFiles.length);
+            
+            if (filesToAdd.length === 0) {
+                alert(`最多只能上传${maxFiles}个文件`);
+                return;
+            }
+
+            // 添加文件到列表
+            filesToAdd.forEach(file => {
+                if (currentFiles.length < maxFiles) {
+                    currentFiles.push(file);
+                }
+            });
+
+            updateFilePreview();
+        }
+
+        // 更新文件预览
+        function updateFilePreview() {
+            const preview = document.getElementById('filePreview');
+            const filesList = document.getElementById('filesList');
+            const fileCount = document.getElementById('fileCount');
+
+            if (currentFiles.length === 0) {
+                preview.style.display = 'none';
+                return;
+            }
+
+            // 更新文件计数
+            fileCount.textContent = currentFiles.length;
+
+            // 生成文件列表HTML
+            filesList.innerHTML = currentFiles.map((file, index) => {
+                const fileSize = (file.size / 1024).toFixed(1);
+                const isImage = file.type.startsWith('image/');
+                
+                return `
+                    <div class="file-item">
+                        ${isImage ? `<img src="${URL.createObjectURL(file)}" alt="${file.name}">` : ''}
+                        <div class="file-info">
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-size">${fileSize} KB</div>
+                        </div>
+                        <button class="remove-file" onclick="removeFile(${index})" title="删除文件">×</button>
+                    </div>
+                `;
+            }).join('');
+
+            preview.style.display = 'block';
+        }
+
+        // 移除单个文件
+        function removeFile(index) {
+            currentFiles.splice(index, 1);
+            updateFilePreview();
+        }
+
+        // 移除所有文件
+        function removeAllFiles() {
+            currentFiles = [];
+            document.getElementById('fileInput').value = '';
+            updateFilePreview();
+        }
+
+        // 生成唯一ID
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+
+        // 格式化时间
+        function formatTime(date) {
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 60000) { // 1分钟内
+                return '刚刚';
+            } else if (diff < 3600000) { // 1小时内
+                return Math.floor(diff / 60000) + '分钟前';
+            } else if (diff < 86400000) { // 1天内
+                return Math.floor(diff / 3600000) + '小时前';
+            } else {
+                return date.toLocaleDateString('zh-CN');
+            }
+        }
+
+        // 生成对话标题
+        function generateChatTitle(message) {
+            // 取前50个字符作为标题
+            const title = message.substring(0, 50);
+            return title.length === 50 ? title + '...' : title;
+        }
+
+        // 保存对话到本地存储
+        function saveChatHistory() {
+            localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+        }
+
+        // 从本地存储加载对话历史
+        function loadChatHistory() {
+            const saved = localStorage.getItem('chatHistory');
+            if (saved) {
+                chatHistory = JSON.parse(saved);
+                renderChatHistory();
+            }
+        }
+
+        // 渲染对话历史
+        function renderChatHistory() {
+            const historyContainer = document.getElementById('chatHistory');
+            
+            if (chatHistory.length === 0) {
+                historyContainer.innerHTML = '<p style="color: #666; text-align: center; padding: 2rem;">暂无对话历史</p>';
+                return;
+            }
+
+            historyContainer.innerHTML = chatHistory.map(chat => `
+                <div class="chat-item ${chat.id === currentChatId ? 'active' : ''}" onclick="loadChat('${chat.id}')">
+                    <div class="chat-item-title">${chat.title}</div>
+                    <div class="chat-item-preview">${chat.preview}</div>
+                    <div class="chat-item-time">${formatTime(new Date(chat.timestamp))}</div>
+                    <div class="chat-item-actions">
+                        <button class="chat-item-btn" onclick="event.stopPropagation(); deleteChat('${chat.id}')" title="删除对话">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 开始新对话
+        function startNewChat() {
+            currentChatId = generateId();
+            currentChatMessages = [];
+            
+            // 清空聊天界面
+            document.getElementById('chatMessages').innerHTML = `
+                <div class="message assistant">
+                    <div class="message-avatar">AI</div>
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            你好！我是GPT-OSS 20B智能助手，我可以帮助你回答问题、生成代码、进行创意写作等。你可以直接输入问题，或者使用工具栏的功能来增强我们的对话。
+                        </div>
+                        <div class="message-time" id="currentTime"></div>
+                    </div>
+                </div>
+            `;
+            
+            // 更新对话历史
+            renderChatHistory();
+            
+            // 聚焦到输入框
+            document.getElementById('messageInput').focus();
+        }
+
+        // 加载对话
+        function loadChat(chatId) {
+            const chat = chatHistory.find(c => c.id === chatId);
+            if (!chat) return;
+
+            currentChatId = chatId;
+            currentChatMessages = chat.messages || [];
+            
+            // 渲染对话消息
+            const messagesContainer = document.getElementById('chatMessages');
+            messagesContainer.innerHTML = '';
+            
+            currentChatMessages.forEach(msg => {
+                addMessage(msg.content, msg.sender, false);
+            });
+            
+            // 更新对话历史显示
+            renderChatHistory();
+        }
+
+        // 删除对话
+        function deleteChat(chatId) {
+            if (confirm('确定要删除这个对话吗？')) {
+                chatHistory = chatHistory.filter(c => c.id !== chatId);
+                
+                if (currentChatId === chatId) {
+                    startNewChat();
+                } else {
+                    saveChatHistory();
+                    renderChatHistory();
+                }
+            }
+        }
+
+        // 保存当前对话
+        function saveCurrentChat(title, preview) {
+            if (!currentChatId) {
+                currentChatId = generateId();
+            }
+
+            const chatIndex = chatHistory.findIndex(c => c.id === currentChatId);
+            const chatData = {
+                id: currentChatId,
+                title: title,
+                preview: preview,
+                messages: currentChatMessages,
+                timestamp: Date.now()
+            };
+
+            if (chatIndex >= 0) {
+                chatHistory[chatIndex] = chatData;
+            } else {
+                chatHistory.unshift(chatData);
+            }
+
+            // 限制历史记录数量（最多保存50个对话）
+            if (chatHistory.length > 50) {
+                chatHistory = chatHistory.slice(0, 50);
+            }
+
+            saveChatHistory();
+            renderChatHistory();
+        }
+
+        // Excel导出功能
+        function exportToExcel(button) {
+            const messageBubble = button.closest('.message-actions').parentNode.querySelector('.message-bubble');
+            
+            // 提取表格数据
+            const tables = messageBubble.querySelectorAll('table');
+            
+            if (tables.length === 0) {
+                // 如果没有表格，显示提示
+                showButtonFeedback(button, 'excel', '无表格', '❌', '#dc3545');
+                return;
+            }
+            
+            try {
+                // 创建新的工作簿
+                const workbook = XLSX.utils.book_new();
+                
+                // 处理每个表格
+                tables.forEach((table, index) => {
+                    const tableData = [];
+                    
+                    // 提取表头
+                    const headers = [];
+                    const headerCells = table.querySelectorAll('thead tr th, tr:first-child th, tr:first-child td');
+                    headerCells.forEach(cell => {
+                        headers.push(cell.textContent.trim());
+                    });
+                    
+                    if (headers.length > 0) {
+                        tableData.push(headers);
+                    }
+                    
+                    // 提取数据行
+                    const rows = table.querySelectorAll('tbody tr, tr:not(:first-child)');
+                    rows.forEach(row => {
+                        const rowData = [];
+                        const cells = row.querySelectorAll('td, th');
+                        cells.forEach(cell => {
+                            rowData.push(cell.textContent.trim());
+                        });
+                        if (rowData.length > 0) {
+                            tableData.push(rowData);
+                        }
+                    });
+                    
+                    // 如果没有表头，直接处理所有行
+                    if (headers.length === 0) {
+                        const allRows = table.querySelectorAll('tr');
+                        allRows.forEach(row => {
+                            const rowData = [];
+                            const cells = row.querySelectorAll('td, th');
+                            cells.forEach(cell => {
+                                rowData.push(cell.textContent.trim());
+                            });
+                            if (rowData.length > 0) {
+                                tableData.push(rowData);
+                            }
+                        });
+                    }
+                    
+                    // 创建工作表
+                    const worksheet = XLSX.utils.aoa_to_sheet(tableData);
+                    
+                    // 设置列宽
+                    const columnWidths = [];
+                    if (tableData.length > 0) {
+                        const maxColumns = Math.max(...tableData.map(row => row.length));
+                        for (let i = 0; i < maxColumns; i++) {
+                            let maxWidth = 10;
+                            tableData.forEach(row => {
+                                if (row[i]) {
+                                    const cellLength = row[i].toString().length;
+                                    if (cellLength > maxWidth) {
+                                        maxWidth = Math.min(cellLength, 50); // 最大宽度限制
+                                    }
+                                }
+                            });
+                            columnWidths.push({ width: maxWidth });
+                        }
+                    }
+                    worksheet['!cols'] = columnWidths;
+                    
+                    // 添加到工作簿
+                    const sheetName = `表格${index + 1}`;
+                    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+                });
+                
+                // 生成文件名
+                const now = new Date();
+                const timestamp = now.toISOString().slice(0, 19).replace(/[-:T]/g, '');
+                const filename = `股票分析表格_${timestamp}.xlsx`;
+                
+                // 导出文件
+                XLSX.writeFile(workbook, filename);
+                
+                // 显示成功提示
+                showButtonFeedback(button, 'excel', '已导出', '✅', '#28a745');
+                
+            } catch (error) {
+                console.error('Excel导出失败:', error);
+                showButtonFeedback(button, 'excel', '导出失败', '❌', '#dc3545');
+            }
+        }
+        
+        // 按钮反馈显示函数
+        function showButtonFeedback(button, type, text, icon, color) {
+            const textSpan = button.querySelector(`.${type}-text`);
+            const iconSpan = button.querySelector(`.${type}-icon`);
+            const originalText = textSpan.textContent;
+            const originalIcon = iconSpan.textContent;
+            const originalColor = button.style.backgroundColor;
+            
+            textSpan.textContent = text;
+            iconSpan.textContent = icon;
+            button.style.backgroundColor = color;
+            
+            setTimeout(() => {
+                textSpan.textContent = originalText;
+                iconSpan.textContent = originalIcon;
+                button.style.backgroundColor = originalColor;
+            }, 2000);
+        }
+
+        // 复制消息功能
+        function copyMessage(button) {
+            const messageBubble = button.closest('.message-actions').parentNode.querySelector('.message-bubble');
+            const content = messageBubble.getAttribute('data-content');
+            
+            // 创建临时textarea元素
+            const textarea = document.createElement('textarea');
+            textarea.value = content;
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                document.execCommand('copy');
+                showButtonFeedback(button, 'copy', '已复制', '✅', '#28a745');
+            } catch (err) {
+                console.error('复制失败:', err);
+                showButtonFeedback(button, 'copy', '复制失败', '❌', '#dc3545');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            // 加载对话历史
+            loadChatHistory();
+            
+            // 自动聚焦到输入框
+            document.getElementById('messageInput').focus();
+        });
+    </script>
+</body>
+</html> 
+</html> 

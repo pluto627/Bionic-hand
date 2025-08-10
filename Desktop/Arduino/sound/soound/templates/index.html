@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机械手控制系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .status-bar {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ccc;
+        }
+        
+        .status-dot.connected {
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .control-panel, .video-panel {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .control-section {
+            margin-bottom: 25px;
+        }
+        
+        .control-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        
+        .number-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.2em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        .btn-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-number:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .btn-number:active {
+            transform: translateY(0);
+        }
+        
+        .btn-control {
+            background: #4caf50;
+            color: white;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .btn-control:hover {
+            background: #45a049;
+        }
+        
+        .btn-danger {
+            background: #f44336;
+        }
+        
+        .btn-danger:hover {
+            background: #da190b;
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            min-height: 400px;
+        }
+        
+        #videoFeed {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        .video-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 400px;
+            color: white;
+            font-size: 1.2em;
+        }
+        
+        .log-container {
+            grid-column: 1 / -1;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-height: 200px;
+        }
+        
+        .log-container h3 {
+            margin-bottom: 10px;
+        }
+        
+        #logContent {
+            background: #f5f5f5;
+            border-radius: 5px;
+            padding: 10px;
+            height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 机械手控制系统</h1>
+            <p>Web控制界面</p>
+        </div>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <span class="status-dot" id="arduinoStatus"></span>
+                <span>Arduino: <span id="arduinoText">未连接</span></span>
+            </div>
+            <div class="status-item">
+                <span class="status-dot" id="cameraStatus"></span>
+                <span>摄像头: <span id="cameraText">未启动</span></span>
+            </div>
+            <div class="status-item">
+                <span class="status-dot" id="gestureStatus"></span>
+                <span>手势识别: <span id="gestureText">已禁用</span></span>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="control-panel">
+                <div class="control-section">
+                    <h3>📝 手动控制</h3>
+                    <div class="number-grid">
+                        <button class="btn btn-number" onclick="sendCommand('1')">1</button>
+                        <button class="btn btn-number" onclick="sendCommand('2')">2</button>
+                        <button class="btn btn-number" onclick="sendCommand('3')">3</button>
+                        <button class="btn btn-number" onclick="sendCommand('4')">4</button>
+                        <button class="btn btn-number" onclick="sendCommand('5')">5</button>
+                        <button class="btn btn-number" onclick="sendCommand('6')">6</button>
+                        <button class="btn btn-number" onclick="sendCommand('7')">7</button>
+                        <button class="btn btn-number" onclick="sendCommand('8')">8</button>
+                        <button class="btn btn-number" onclick="sendCommand('9')">9</button>
+                        <button class="btn btn-number" onclick="sendCommand('0')">0</button>
+                        <button class="btn btn-number" onclick="sendCommand('10')">10</button>
+                        <button class="btn btn-number" onclick="sendCommand('6')">6️⃣</button>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <h3>🎮 系统控制</h3>
+                    <button class="btn btn-control" onclick="connectArduino()">连接Arduino</button>
+                    <button class="btn btn-control" id="cameraBtn" onclick="toggleCamera()">启动摄像头</button>
+                    <button class="btn btn-control" id="gestureBtn" onclick="toggleGesture()">启用手势识别</button>
+                    <button class="btn btn-control" id="mimicBtn" onclick="toggleMimic()">启用实时模仿</button>
+                </div>
+            </div>
+            
+            <div class="video-panel">
+                <h3>📹 视频预览</h3>
+                <div class="video-container">
+                    <div id="videoPlaceholder" class="video-placeholder">
+                        摄像头未启动
+                    </div>
+                    <img id="videoFeed" style="display:none;">
+                </div>
+            </div>
+            
+            <div class="log-container">
+                <h3>📋 系统日志</h3>
+                <div id="logContent"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let cameraRunning = false;
+        let gestureEnabled = false;
+        
+        function addLog(message) {
+            const logContent = document.getElementById('logContent');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = `[${time}] ${message}`;
+            logContent.appendChild(entry);
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+        
+        async function connectArduino() {
+            addLog('正在连接Arduino...');
+            try {
+                const response = await fetch('/connect', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('arduinoStatus').classList.add('connected');
+                    document.getElementById('arduinoText').textContent = '已连接';
+                    addLog(`成功连接到Arduino: ${data.port}`);
+                } else {
+                    addLog('Arduino连接失败');
+                }
+            } catch (error) {
+                addLog('连接错误: ' + error);
+            }
+        }
+        
+        async function sendCommand(command) {
+            addLog(`发送命令: ${command}`);
+            try {
+                const response = await fetch('/send_command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command: command })
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLog(`命令 ${command} 发送成功`);
+                } else {
+                    addLog(`命令 ${command} 发送失败`);
+                }
+            } catch (error) {
+                addLog('发送错误: ' + error);
+            }
+        }
+        
+        async function toggleCamera() {
+            const btn = document.getElementById('cameraBtn');
+            
+            if (!cameraRunning) {
+                addLog('启动摄像头...');
+                await fetch('/start_camera', { method: 'POST' });
+                
+                document.getElementById('videoPlaceholder').style.display = 'none';
+                document.getElementById('videoFeed').style.display = 'block';
+                document.getElementById('videoFeed').src = '/video_feed';
+                
+                document.getElementById('cameraStatus').classList.add('connected');
+                document.getElementById('cameraText').textContent = '运行中';
+                btn.textContent = '停止摄像头';
+                btn.classList.add('btn-danger');
+                cameraRunning = true;
+                addLog('摄像头已启动');
+            } else {
+                addLog('停止摄像头...');
+                await fetch('/stop_camera', { method: 'POST' });
+                
+                document.getElementById('videoPlaceholder').style.display = 'flex';
+                document.getElementById('videoFeed').style.display = 'none';
+                document.getElementById('videoFeed').src = '';
+                
+                document.getElementById('cameraStatus').classList.remove('connected');
+                document.getElementById('cameraText').textContent = '未启动';
+                btn.textContent = '启动摄像头';
+                btn.classList.remove('btn-danger');
+                cameraRunning = false;
+                addLog('摄像头已停止');
+            }
+        }
+        
+        async function toggleGesture() {
+            const btn = document.getElementById('gestureBtn');
+            const mimicBtn = document.getElementById('mimicBtn');
+            
+            const response = await fetch('/toggle_gesture', { method: 'POST' });
+            const data = await response.json();
+            
+            gestureEnabled = data.enabled;
+            
+            if (gestureEnabled) {
+                document.getElementById('gestureStatus').classList.add('connected');
+                document.getElementById('gestureText').textContent = '已启用';
+                btn.textContent = '禁用手势识别';
+                btn.classList.add('btn-danger');
+                addLog('手势识别已启用');
+                
+                // 确保模仿模式关闭
+                mimicBtn.textContent = '启用实时模仿';
+                mimicBtn.classList.remove('btn-danger');
+            } else {
+                document.getElementById('gestureStatus').classList.remove('connected');
+                document.getElementById('gestureText').textContent = '已禁用';
+                btn.textContent = '启用手势识别';
+                btn.classList.remove('btn-danger');
+                addLog('手势识别已禁用');
+            }
+        }
+        
+        async function toggleMimic() {
+            const btn = document.getElementById('mimicBtn');
+            const gestureBtn = document.getElementById('gestureBtn');
+            
+            const response = await fetch('/toggle_mimic', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.enabled) {
+                btn.textContent = '禁用实时模仿';
+                btn.classList.add('btn-danger');
+                addLog('实时模仿模式已启用 - 机械手将复制您的手势');
+                
+                // 确保手势识别关闭
+                document.getElementById('gestureStatus').classList.remove('connected');
+                document.getElementById('gestureText').textContent = '已禁用';
+                gestureBtn.textContent = '启用手势识别';
+                gestureBtn.classList.remove('btn-danger');
+                gestureEnabled = false;
+            } else {
+                btn.textContent = '启用实时模仿';
+                btn.classList.remove('btn-danger');
+                addLog('实时模仿模式已禁用');
+            }
+        }
+        
+        // 页面加载时自动连接Arduino
+        window.onload = function() {
+            addLog('系统已就绪');
+            connectArduino();
+        };
+    </script>
+</body>
+</html>

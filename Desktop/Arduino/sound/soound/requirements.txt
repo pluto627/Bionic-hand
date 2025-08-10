@@ -1,0 +1,24 @@
+# 手势识别系统依赖包
+
+# Web框架
+flask==3.0.0
+flask-cors==4.0.0
+
+# WebSocket
+websockets==12.0
+
+# 计算机视觉和深度学习
+opencv-python==4.8.1.78
+mediapipe==0.10.8
+numpy==1.24.3
+
+# 深度学习框架
+torch==2.1.1
+torchvision==0.16.1
+
+# 串口通信
+pyserial==3.5
+
+# 其他工具
+Pillow==10.1.0
+requests==2.31.0

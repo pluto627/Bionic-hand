@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能手势控制系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: white;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeIn 1s ease-in;
+        }
+        
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            animation: slideUp 0.5s ease-out;
+        }
+        
+        .gesture-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            min-width: 400px;
+        }
+        
+        .gesture-btn {
+            position: relative;
+            padding: 30px 20px;
+            border: none;
+            background: linear-gradient(145deg, #6c7ae0, #a8b5ff);
+            color: white;
+            border-radius: 15px;
+            font-size: 1.5em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .gesture-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+        
+        .gesture-btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .gesture-btn.special-6 {
+            background: linear-gradient(145deg, #ff6b6b, #feca57);
+            grid-column: span 2;
+        }
+        
+        .gesture-btn.rotate-6 {
+            background: linear-gradient(145deg, #00d2d3, #54a0ff);
+            grid-column: span 2;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .rotate-6::after {
+            content: '🔄';
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            animation: rotate 2s linear infinite;
+            font-size: 1.2em;
+        }
+        
+        @keyframes rotate {
+            from { transform: translateY(-50%) rotate(0deg); }
+            to { transform: translateY(-50%) rotate(360deg); }
+        }
+        
+        .control-panel {
+            min-width: 350px;
+        }
+        
+        .status-display {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-value {
+            font-weight: bold;
+            color: #4caf50;
+        }
+        
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .mode-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid rgba(255,255,255,0.3);
+            background: transparent;
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1em;
+        }
+        
+        .mode-btn.active {
+            background: rgba(255,255,255,0.2);
+            border-color: white;
+            transform: scale(1.05);
+        }
+        
+        .video-container {
+            width: 100%;
+            max-width: 600px;
+            margin-top: 20px;
+        }
+        
+        #videoFeed {
+            width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        .accuracy-meter {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        
+        .accuracy-bar {
+            height: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .accuracy-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            width: 0%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .emoji-display {
+            font-size: 3em;
+            text-align: center;
+            margin: 20px 0;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .connection-status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: 10px;
+            animation: blink 1s ease-in-out infinite;
+        }
+        
+        .connected {
+            background: #4caf50;
+        }
+        
+        .disconnected {
+            background: #f44336;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .toast.show {
+            display: block;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 智能手势控制系统</h1>
+        <div class="subtitle">
+            基于深度学习的高精度手势识别
+            <span class="connection-status disconnected" id="connectionStatus"></span>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 手势控制面板 -->
+        <div class="panel">
+            <h2 style="margin-bottom: 20px;">手势控制</h2>
+            <div class="gesture-grid">
+                <button class="gesture-btn" onclick="sendGesture('0')">✊<br>0</button>
+                <button class="gesture-btn" onclick="sendGesture('1')">☝️<br>1</button>
+                <button class="gesture-btn" onclick="sendGesture('2')">✌️<br>2</button>
+                <button class="gesture-btn" onclick="sendGesture('3')">👌<br>3</button>
+                <button class="gesture-btn" onclick="sendGesture('4')">🖐<br>4</button>
+                <button class="gesture-btn" onclick="sendGesture('5')">✋<br>5</button>
+                <button class="gesture-btn special-6" onclick="sendGesture('6')">🤙<br>6</button>
+                <button class="gesture-btn rotate-6" onclick="sendGesture('6R')">6️⃣<br>旋转</button>
+                <button class="gesture-btn" onclick="sendGesture('7')">🤏<br>7</button>
+                <button class="gesture-btn" onclick="sendGesture('8')">🔫<br>8</button>
+                <button class="gesture-btn" onclick="sendGesture('9')">🪝<br>9</button>
+                <button class="gesture-btn" onclick="sendGesture('10')">👊<br>10</button>
+            </div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="panel control-panel">
+            <h2 style="margin-bottom: 20px;">系统控制</h2>
+            
+            <div class="status-display">
+                <div class="status-item">
+                    <span>系统状态</span>
+                    <span class="status-value" id="systemStatus">未连接</span>
+                </div>
+                <div class="status-item">
+                    <span>识别准确度</span>
+                    <span class="status-value" id="accuracyValue">--</span>
+                </div>
+                <div class="status-item">
+                    <span>当前手势</span>
+                    <span class="status-value" id="currentGesture">无</span>
+                </div>
+                <div class="status-item">
+                    <span>FPS</span>
+                    <span class="status-value" id="fpsValue">--</span>
+                </div>
+            </div>
+
+            <div class="mode-selector">
+                <button class="mode-btn active" id="recognitionMode" onclick="setMode('recognition')">
+                    识别模式
+                </button>
+                <button class="mode-btn" id="mimicMode" onclick="setMode('mimic')">
+                    模仿模式
+                </button>
+            </div>
+
+            <div class="emoji-display" id="emojiDisplay">🤚</div>
+
+            <div class="accuracy-meter">
+                <h3 style="margin-bottom: 10px;">识别准确度</h3>
+                <div class="accuracy-bar">
+                    <div class="accuracy-fill" id="accuracyBar">0%</div>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <button class="mode-btn" onclick="startCamera()" style="background: #4caf50;">
+                    📷 启动摄像头
+                </button>
+                <button class="mode-btn" onclick="stopCamera()" style="background: #f44336; margin-top: 10px;">
+                    🛑 停止摄像头
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 视频流显示 -->
+    <div class="video-container">
+        <video id="videoFeed" autoplay></video>
+    </div>
+
+    <!-- Toast提示 -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // WebSocket连接
+        let ws = null;
+        let isConnected = false;
+        let currentMode = 'recognition';
+        
+        // 手势表情映射
+        const gestureEmojis = {
+            '0': '✊',
+            '1': '☝️',
+            '2': '✌️',
+            '3': '👌',
+            '4': '🖐',
+            '5': '✋',
+            '6': '🤙',
+            '6R': '6️⃣',
+            '7': '🤏',
+            '8': '🔫',
+            '9': '🪝',
+            '10': '👊'
+        };
+
+        // 初始化WebSocket连接
+        function initWebSocket() {
+            ws = new WebSocket('ws://localhost:8765');
+            
+            ws.onopen = () => {
+                isConnected = true;
+                updateConnectionStatus(true);
+                showToast('✅ 已连接到控制系统');
+            };
+            
+            ws.onclose = () => {
+                isConnected = false;
+                updateConnectionStatus(false);
+                showToast('❌ 连接已断开');
+                // 尝试重连
+                setTimeout(initWebSocket, 3000);
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket错误:', error);
+                showToast('⚠️ 连接错误');
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+        }
+
+        // 处理接收到的消息
+        function handleMessage(data) {
+            if (data.type === 'status') {
+                document.getElementById('systemStatus').textContent = data.status;
+                document.getElementById('fpsValue').textContent = data.fps || '--';
+            } else if (data.type === 'gesture') {
+                document.getElementById('currentGesture').textContent = data.gesture;
+                document.getElementById('emojiDisplay').textContent = gestureEmojis[data.gesture] || '🤚';
+                updateAccuracy(data.confidence);
+            }
+        }
+
+        // 发送手势命令
+        function sendGesture(gesture) {
+            if (!isConnected) {
+                // 直接通过HTTP API发送
+                fetch('http://localhost:8080/api/gesture', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ gesture: gesture })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    showToast(`📤 发送手势: ${gesture}`);
+                    document.getElementById('currentGesture').textContent = gesture;
+                    document.getElementById('emojiDisplay').textContent = gestureEmojis[gesture] || '🤚';
+                })
+                .catch(error => {
+                    console.error('发送失败:', error);
+                    showToast('❌ 发送失败，请检查连接');
+                });
+            } else {
+                ws.send(JSON.stringify({
+                    type: 'gesture',
+                    gesture: gesture
+                }));
+                showToast(`📤 发送手势: ${gesture}`);
+                document.getElementById('currentGesture').textContent = gesture;
+                document.getElementById('emojiDisplay').textContent = gestureEmojis[gesture] || '🤚';
+            }
+        }
+
+        // 设置模式
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            if (mode === 'recognition') {
+                document.getElementById('recognitionMode').classList.add('active');
+            } else {
+                document.getElementById('mimicMode').classList.add('active');
+            }
+            
+            if (ws && isConnected) {
+                ws.send(JSON.stringify({
+                    type: 'mode',
+                    mode: mode
+                }));
+            }
+            
+            showToast(`🔄 切换到${mode === 'recognition' ? '识别' : '模仿'}模式`);
+        }
+
+        // 更新连接状态
+        function updateConnectionStatus(connected) {
+            const statusElement = document.getElementById('connectionStatus');
+            const systemStatus = document.getElementById('systemStatus');
+            
+            if (connected) {
+                statusElement.classList.remove('disconnected');
+                statusElement.classList.add('connected');
+                systemStatus.textContent = '已连接';
+                systemStatus.style.color = '#4caf50';
+            } else {
+                statusElement.classList.remove('connected');
+                statusElement.classList.add('disconnected');
+                systemStatus.textContent = '未连接';
+                systemStatus.style.color = '#f44336';
+            }
+        }
+
+        // 更新准确度显示
+        function updateAccuracy(confidence) {
+            const percentage = Math.round(confidence * 100);
+            document.getElementById('accuracyValue').textContent = `${percentage}%`;
+            
+            const accuracyBar = document.getElementById('accuracyBar');
+            accuracyBar.style.width = `${percentage}%`;
+            accuracyBar.textContent = `${percentage}%`;
+            
+            // 根据准确度改变颜色
+            if (percentage > 80) {
+                accuracyBar.style.background = 'linear-gradient(90deg, #4caf50, #8bc34a)';
+            } else if (percentage > 60) {
+                accuracyBar.style.background = 'linear-gradient(90deg, #ff9800, #ffc107)';
+            } else {
+                accuracyBar.style.background = 'linear-gradient(90deg, #f44336, #ff5722)';
+            }
+        }
+
+        // 启动摄像头
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: 640, 
+                        height: 480 
+                    } 
+                });
+                
+                const video = document.getElementById('videoFeed');
+                video.srcObject = stream;
+                
+                showToast('📷 摄像头已启动');
+                
+                // 发送启动摄像头命令
+                if (ws && isConnected) {
+                    ws.send(JSON.stringify({
+                        type: 'camera',
+                        action: 'start'
+                    }));
+                }
+            } catch (error) {
+                console.error('无法访问摄像头:', error);
+                showToast('❌ 无法访问摄像头');
+            }
+        }
+
+        // 停止摄像头
+        function stopCamera() {
+            const video = document.getElementById('videoFeed');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            showToast('🛑 摄像头已停止');
+            
+            // 发送停止摄像头命令
+            if (ws && isConnected) {
+                ws.send(JSON.stringify({
+                    type: 'camera',
+                    action: 'stop'
+                }));
+            }
+        }
+
+        // 显示Toast提示
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载完成后初始化
+        window.onload = () => {
+            // 尝试连接WebSocket
+            initWebSocket();
+            
+            // 显示欢迎消息
+            showToast('👋 欢迎使用智能手势控制系统');
+        };
+
+        // 页面关闭时清理
+        window.onbeforeunload = () => {
+            if (ws) {
+                ws.close();
+            }
+            stopCamera();
+        };
+    </script>
+</body>
+</html>
