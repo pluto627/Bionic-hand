@@ -178,4 +178,4 @@ python3 -c "import cv2; cap = cv2.VideoCapture(0); print('OK' if cap.isOpened() 
 
 ---
 
-**项目地址**: [https://github.com/pluto627/project.git](https://github.com/pluto627/project.git)
+**项目地址**: [https://github.com/pluto627/robotic-arm.git](https://github.com/pluto627/robotic-arm.git)
