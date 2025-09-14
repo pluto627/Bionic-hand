@@ -1,0 +1,5 @@
+# 面部追踪机械臂系统依赖包
+opencv-python>=4.5.0
+mediapipe>=0.8.0
+pyserial>=3.5
+numpy>=1.19.0
