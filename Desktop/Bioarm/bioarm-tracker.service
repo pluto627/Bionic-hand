@@ -1,0 +1,39 @@
+[Unit]
+Description=BioArm Face Tracking Service
+After=multi-user.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=plutoguo
+Group=plutoguo
+WorkingDirectory=/home/plutoguo/Desktop/Bioarm
+Environment="DISPLAY=:0"
+Environment="XAUTHORITY=/home/plutoguo/.Xauthority"
+
+# 主程序命令
+ExecStart=/usr/bin/python3 /home/plutoguo/Desktop/Bioarm/main.py --mode track --no-preview
+
+# 重启策略
+Restart=on-failure
+RestartSec=10
+
+# 日志
+StandardOutput=journal
+StandardError=journal
+
+# 资源限制
+CPUQuota=80%
+MemoryLimit=512M
+
+[Install]
+WantedBy=multi-user.target
+
+
+
+
+
+
+
+
+
